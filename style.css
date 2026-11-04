@@ -139,7 +139,7 @@ section{border-top:1px solid var(--line);scroll-margin-top:60px}
 .wa-float:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
 footer{border-top:1px solid var(--line);padding-bottom:64px} /* espaço para o botão fixo do WhatsApp não cobrir o texto */
-footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px;padding-block:32px 40px;font:400 12px var(--f-mono);color:#6b6564}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:20px;padding-block:32px 40px;font:400 12px var(--f-mono);color:#6b6564}
 footer img{height:22px;width:auto;display:block}
 /* símbolo da Space no fim da página; o fundo preto da imagem some no fundo do site */
 footer .footer-mark{width:240px;height:240px;margin:8px auto -48px;mix-blend-mode:lighten}
@@ -176,7 +176,6 @@ h1 em,h2 em,.ethic-big em{font-style:normal}
 @keyframes rise{from{opacity:0;transform:translateY(28px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .hero-copy>*{animation:rise 1s cubic-bezier(.2,.7,.2,1) both}
-.hero-copy>.eyebrow{animation-delay:.1s}
 .hero-copy>h1{animation-delay:.22s}
 .hero-copy>.lede{animation-delay:.42s}
 .hero-copy>.cta{animation-delay:.56s;animation-fill-mode:backwards} /* sem "forwards" para o efeito magnético continuar funcionando */
