@@ -213,6 +213,17 @@
     waNote.textContent = 'Abrimos o WhatsApp com a sua mensagem. É só tocar em enviar.';
   });
 
+  /* ---------- Vídeo do Muse: botão de som ---------- */
+  const museVideo = document.querySelector('.muse-video'), museSound = document.querySelector('.muse-sound');
+  if (museVideo && museSound) {
+    museSound.addEventListener('click', () => {
+      museVideo.muted = !museVideo.muted;
+      if (!museVideo.muted) museVideo.play();
+      museSound.setAttribute('aria-pressed', !museVideo.muted);
+      museSound.textContent = museVideo.muted ? 'Ativar som' : 'Desativar som';
+    });
+  }
+
   /* ---------- Efeitos de rolagem e cards ---------- */
   const prog = document.getElementById('prog');
   const man = document.querySelector('.manifesto');
