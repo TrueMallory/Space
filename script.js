@@ -74,7 +74,7 @@
   size();
   requestAnimationFrame(frame);
 
-  /* ---------- Cenas de partículas: coluna e coração ---------- */
+  /* ---------- Cenas de partículas: camadas e símbolo da Space ---------- */
   // mesma linguagem da onda do topo: pontos projetados em 3D, cursor empurra, cristas em vermelho
   function scene(el, draw) {
     const c = el.getContext('2d'), ptr = { x: -9999, y: -9999 };
@@ -122,189 +122,93 @@
     return { cR: Math.cos(rotY), sR: Math.sin(rotY), cT: Math.cos(tilt), sT: Math.sin(tilt), cx, cy, scale };
   }
 
-  /* Coluna vertebral: 24 vértebras + sacro, com as curvas naturais */
-  const spinePts = []; // [x, y, z, u, tipo] — tipo 0 osso, 1 disco, 2 medula
+  /* Camadas empilhadas: estratégia, identidade, conteúdo e presença, uma sustentando a outra */
+  const LAYERS = 4, layerPts = []; // [x, y, z, camada, tipo] — tipo 0 borda, 1 face de cima, 2 lateral
   (function build() {
-    const N = 24, ring = (n, cx, cy, cz, rx, rz, k, u) => {
-      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; spinePts.push([cx + Math.cos(a) * rx, cy, cz + Math.sin(a) * rz, u, k]); }
-    };
-    let y = 0;
-    for (let i = 0; i < N; i++) {
-      const q = i / (N - 1), u = q * .86;
-      const r = .055 + Math.pow(q, 1.2) * .085, hh = .022 + q * .03;
-      // lordose cervical, cifose torácica, lordose lombar (frente = +z)
-      const z = .07 * Math.cos(Math.PI * (q - .12) / .36);
-      const n = Math.round(r * 230);
-      // corpo da vértebra
-      for (const dy of [-hh, -hh / 3, hh / 3, hh]) ring(n, 0, y + dy, z, r * 1.15, r, 0, u);
-      ring(Math.round(n * .5), 0, y + hh, z, r * .55, r * .48, 0, u);
-      ring(Math.round(n * .5), 0, y - hh, z, r * .55, r * .48, 0, u);
-      // arco atrás do corpo
-      for (let k = 0; k <= 12; k++) {
-        const a = k / 12 * Math.PI;
-        spinePts.push([Math.cos(a) * r * .8, y, z - r - Math.sin(a) * r * .9, u, 0]);
+    const th = .2;
+    for (let L = 0; L < LAYERS; L++) {
+      const r = .62 - L * .05, y = -.84 + L * .56;
+      const ring = (yy, n, kind, rr = r, off = 0) => {
+        for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2 + off; layerPts.push([Math.cos(t) * rr, yy, Math.sin(t) * rr, L, kind]); }
+      };
+      ring(y + th / 2, Math.round(r * 300), 0);
+      ring(y - th / 2, Math.round(r * 300), 0);
+      for (const f of [-1 / 3, 0, 1 / 3]) ring(y + th * f / 2 * 2, Math.round(r * 170), 2, r, f);
+      // face de cima em espiral, para o giro aparecer
+      const n = Math.round(r * 520);
+      for (let i = 1; i < n; i++) {
+        const rr = r * .96 * Math.sqrt(i / n), t = i * 2.39996;
+        layerPts.push([Math.cos(t) * rr, y + th / 2, Math.sin(t) * rr, L, 1]);
       }
-      // processo espinhoso, inclinado para baixo
-      const tail = i < 7 ? 1.9 : i < 19 ? 2.8 : 2.2, drop = i < 7 ? .4 : i < 19 ? 1.3 : .5;
-      for (let k = 0; k <= 9; k++) {
-        const f = k / 9;
-        spinePts.push([0, y - f * r * drop, z - r * 1.8 - f * r * (tail - 1.8), u, 0]);
-      }
-      // processos transversos
-      const wing = i < 7 ? 1.7 : i < 19 ? 2.1 : 2.4;
-      for (let k = 0; k <= 7; k++) {
-        const f = k / 7, x = r * (1 + f * (wing - 1));
-        spinePts.push([x, y, z - r * (.9 + f * .5), u, 0], [-x, y, z - r * (.9 + f * .5), u, 0]);
-      }
-      // medula passando pelo canal
-      for (let k = 0; k < 3; k++) spinePts.push([0, y - hh + k * hh, z - r * 1.4, u, 2]);
-      // disco abaixo da vértebra
-      const gap = hh * 1.3;
-      if (i < N - 1) {
-        ring(n, 0, y - hh - gap / 2, z, r * 1.12, r * .98, 1, u);
-        spinePts.push([0, y - hh - gap / 2, z - r * 1.4, u, 2]);
-      }
-      y -= hh * 2 + gap;
     }
-    // sacro e cóccix: segmentos fundidos que afinam e voltam para trás
-    const zEnd = .07 * Math.cos(Math.PI * (1 - .12) / .36);
-    for (let s = 0; s < 9; s++) {
-      const f = s / 8, r = .14 * (1 - f * .8), u = .86 + f * .14;
-      const z = zEnd - f * f * .22;
-      ring(Math.round(r * 200) + 6, 0, y, z, r * (s < 5 ? 1.9 - f : 1), r * .7, 0, u);
-      ring(Math.round(r * 120) + 4, 0, y - .02, z, r * (s < 5 ? 1.4 - f * .6 : .8), r * .5, 0, u);
-      y -= .07 - f * .03;
-    }
-    // centraliza e normaliza a altura em 2.3 unidades (largura um pouco exagerada para ganhar presença)
-    let lo = Infinity, hi = -Infinity;
-    for (const p of spinePts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-    const k = 2.3 / (hi - lo), mid = (hi + lo) / 2;
-    for (const p of spinePts) { p[0] *= k * 1.35; p[1] = (p[1] - mid) * k; p[2] *= k * 1.35; }
   })();
 
-  scene(document.getElementById('spine'), (c, w, h, t, ptr) => {
-    const v = view(t * .22 + mx * .6, .08 + my * .1, w / 2, h / 2, Math.min(h * .54, w * 1.6));
-    for (const [x0, y0, z0, u, kind] of spinePts) {
-      // a coluna ondula devagar, como a superfície do topo
-      const x = x0 * (1 + Math.sin(u * 9 - t * 1.6) * .05) + Math.sin(u * 5 - t * .9) * .04;
-      const z = z0 + Math.cos(u * 4 - t * .7) * .025;
-      // impulso nervoso descendo pela medula
-      const sig = Math.pow(Math.max(0, Math.sin(u * 13 - t * 2.6)), 8);
-      if (kind === 2) plot(c, ptr, x, y0, z, v, .25 + sig * 1.2, 1);
-      else if (kind === 1) plot(c, ptr, x, y0, z, v, .35 + sig * .6, 1);
-      else plot(c, ptr, x, y0, z, v, .55 + sig * .6, sig > .55);
+  scene(document.getElementById('camadas'), (c, w, h, t, ptr) => {
+    const v = view(t * .18 + mx * .6, .5 + my * .1, w / 2, h / 2, Math.min(h * .4, w * .62));
+    // as camadas se afastam e se encaixam devagar
+    const gap = Math.sin(t * .9) * .05;
+    // brilho subindo da base até o topo
+    const ph = ((t * .32) % 1) * (LAYERS + 1.2) - .6;
+    const rot = [], glow = [];
+    for (let L = 0; L < LAYERS; L++) {
+      const sp = (.12 + L * .05) * (L % 2 ? -1 : 1);
+      rot.push([Math.cos(t * sp), Math.sin(t * sp)]);
+      glow.push(Math.exp(-((L - ph) ** 2) / .3));
+    }
+    for (const [x0, y0, z0, L, kind] of layerPts) {
+      const [cR, sR] = rot[L], g = glow[L];
+      const x = x0 * cR - z0 * sR, z = x0 * sR + z0 * cR, y = y0 + (L - 1.5) * gap + g * .03;
+      const base = kind === 0 ? .85 : kind === 1 ? .5 : .55;
+      plot(c, ptr, x, y, z, v, base + g * .5, g > .45);
     }
   });
 
-  /* Coração anatômico: ventrículos, átrios, grandes vasos e coronárias */
-  const heartPts = []; // [x, y, z, cx, cy, cz, parte, s] — parte 0 ventrículo, 1 átrio, 2 vaso, 3 coronária; c = centro para onde o ponto contrai
+  /* Símbolo da Space em 3D: o anel com a bolinha na parte de baixo, à direita */
+  const symPts = []; // [x, y, z, u, parte] — parte 0 anel, 1 bolinha; u = posição ao longo do anel (0 a 1)
+  const BALL = [.83, -.65, 0], BALL_R = .41; // proporções tiradas do logo
   (function build() {
-    const norm = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
-    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-    const add = (p, c, part, s) => heartPts.push([...p, ...c, part, s]);
-    // modelo de frente para +z e x = esquerda do paciente; inverte o z no fim
-    // ventrículos: "ovo" inclinado com a ponta para baixo e para a esquerda do paciente
-    const B = [.05, .22, .05], D = norm([.5, -1, .12]), U = norm(cross(D, [0, 0, 1])), W = cross(U, D);
-    const egg = (phi, beta, out = 1) => {
-      const ax = phi < Math.PI / 2 ? -Math.cos(phi) * .2 : -Math.cos(phi) * 1.12;
-      const rad = .6 * out * Math.pow(Math.sin(phi), phi < Math.PI / 2 ? .5 : 1.05);
-      const cu = Math.cos(beta) * rad, cw = Math.sin(beta) * rad * .8;
-      const c = B.map((b, i) => b + D[i] * ax);
-      return [c.map((v, i) => v + U[i] * cu + W[i] * cw), c, (ax + .2) / 1.32];
-    };
-    for (let j = 1; j < 48; j++) {
-      const phi = j / 48 * Math.PI, n = Math.round(78 * Math.sin(phi)) + 6;
-      for (let i = 0; i < n; i++) { const [p, c, s] = egg(phi, i / n * Math.PI * 2 + j * .3); add(p, c, 0, s); }
+    const R = 1, r = .22, NU = 190, NV = 26;
+    for (let i = 0; i < NU; i++) {
+      const u = i / NU, a = u * Math.PI * 2;
+      for (let j = 0; j < NV; j++) {
+        const b = j / NV * Math.PI * 2 + i * .21;
+        const rr = R + Math.cos(b) * r;
+        symPts.push([Math.cos(a) * rr, Math.sin(a) * rr, Math.sin(b) * r, u, 0]);
+      }
     }
-    // coronárias sobre o músculo: sulco atrioventricular, interventricular anterior e posterior, diagonal
-    const vessel = (n, f) => { for (let i = 0; i <= n; i++) { const [phi, beta] = f(i / n), [p, c, s] = egg(phi, beta, 1.035); add(p, c, 3, s); } };
-    vessel(110, q => [1.62, q * Math.PI * 2]);
-    vessel(70, q => [1.62 + q * 1.38, Math.PI / 2 - .25 + Math.sin(q * 9) * .05]);
-    vessel(60, q => [1.62 + q * 1.25, -Math.PI / 2 + .25 + Math.sin(q * 8) * .05]);
-    vessel(30, q => [1.9 + q * .7, Math.PI / 2 - .25 - q * .9]);
-    vessel(24, q => [1.75 + q * .6, Math.PI / 2 + .5 + q * .7]);
-    // átrios e aurículas
-    const blob = (c, r, sy, n) => {
-      for (let i = 0; i < n; i++) {
-        const y = 1 - 2 * (i + .5) / n, rr = Math.sqrt(1 - y * y), a = i * 2.39996;
-        add([c[0] + Math.cos(a) * rr * r, c[1] + y * r * sy, c[2] + Math.sin(a) * rr * r], c, 1, 0);
-      }
-    };
-    blob([-.5, .36, .08], .33, .95, 520);
-    blob([-.3, .5, .32], .14, .8, 110);
-    blob([.15, .42, -.35], .32, .85, 480);
-    blob([.43, .4, .2], .13, .75, 100);
-    // grandes vasos: curvas Catmull-Rom varridas por anéis
-    const cr = (P, t) => {
-      const m = P.length - 1, f = Math.min(m - 1e-6, t * m), i = Math.floor(f), u = f - i;
-      const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(m, i + 2)];
-      return p1.map((_, k) => .5 * (2 * p1[k] + (p2[k] - p0[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * u * u * u));
-    };
-    const tube = (P, r0, r1, rings) => {
-      for (let j = 0; j <= rings; j++) {
-        const s = j / rings, c = cr(P, s), a1 = cr(P, Math.max(0, s - .01)), a2 = cr(P, Math.min(1, s + .01));
-        const T = norm(a2.map((v, i) => v - a1[i])), N = norm(cross(T, Math.abs(T[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), N2 = cross(T, N);
-        const r = r0 + (r1 - r0) * s, n = Math.max(8, Math.round(r * 130));
-        for (let i = 0; i < n; i++) {
-          const a = i / n * Math.PI * 2 + j * .37;
-          add(c.map((v, k) => v + (N[k] * Math.cos(a) + N2[k] * Math.sin(a)) * r), c, 2, s);
-        }
-      }
-    };
-    // aorta: sobe, faz o arco por cima do tronco pulmonar e desce por trás
-    tube([[-.05, .3, 0], [-.12, .75, .05], [-.05, 1.1, 0], [.15, 1.25, -.15], [.38, 1.1, -.35], [.42, .6, -.42], [.42, -.05, -.45]], .15, .13, 72);
-    tube([[0, 1.17, -.05], [-.04, 1.4, -.04], [-.12, 1.62, -.02]], .06, .045, 14);
-    tube([[.15, 1.24, -.15], [.14, 1.45, -.15], [.12, 1.64, -.15]], .05, .04, 14);
-    tube([[.29, 1.18, -.26], [.33, 1.4, -.28], [.38, 1.6, -.3]], .055, .045, 14);
-    // tronco pulmonar e artérias pulmonares
-    tube([[.12, .35, .3], [.22, .65, .28], [.3, .88, .1], [.32, .92, -.05]], .13, .12, 30);
-    tube([[.32, .92, -.05], [.55, .95, -.1], [.82, .88, -.15]], .09, .07, 18);
-    tube([[.3, .9, -.05], [.05, .93, -.2], [-.35, .88, -.25], [-.62, .84, -.25]], .09, .07, 26);
-    // veias cavas e pulmonares
-    tube([[-.5, .55, -.02], [-.5, .95, -.05], [-.48, 1.35, -.05]], .1, .1, 24);
-    tube([[-.42, -.02, -.12], [-.42, -.32, -.16], [-.4, -.58, -.2]], .1, .1, 14);
-    tube([[.38, .48, -.42], [.72, .52, -.48]], .05, .05, 9);
-    tube([[.38, .32, -.45], [.7, .28, -.52]], .05, .05, 9);
-    // centraliza na vertical e vira para a câmera
-    for (const p of heartPts) { p[1] -= .42; p[4] -= .42; p[2] = -p[2]; p[5] = -p[5]; }
+    const n = 1500;
+    for (let i = 0; i < n; i++) {
+      const y = 1 - 2 * (i + .5) / n, rr = Math.sqrt(1 - y * y), a = i * 2.39996;
+      symPts.push([BALL[0] + Math.cos(a) * rr * BALL_R, BALL[1] + y * BALL_R, BALL[2] + Math.sin(a) * rr * BALL_R, 0, 1]);
+    }
   })();
 
-  scene(document.getElementById('heart'), (c, w, h, t, ptr) => {
-    const ph = (t % .95) / .95;
-    // átrios contraem primeiro, depois os ventrículos, e o sangue sai pelos vasos
-    const atr = Math.exp(-(((ph - .06) / .05) ** 2));
-    const ven = Math.exp(-(((ph - .26) / .09) ** 2));
-    const v = view(Math.sin(t * .4) * .55 + mx * .6, .1 + my * .1, w / 2, h / 2, Math.min(h * .52, w * .6));
-    for (const [x, y, z, cx, cy, cz, part, s] of heartPts) {
-      let k, a, col, lift = 0;
-      if (part === 2) {
-        // pulso de sangue correndo pelos vasos
-        const flow = Math.exp(-(((s - (ph - .2) * 2.4) / .09) ** 2));
-        k = 1 + ven * .1 + flow * .12; a = .3 + flow * .7; col = flow > .35;
-      } else if (part === 1) {
-        k = 1 - atr * .1; a = .42; col = 1;
+  scene(document.getElementById('simbolo'), (c, w, h, t, ptr) => {
+    const v = view(Math.sin(t * .35) * .9 + mx * .6, .12 + Math.sin(t * .27) * .1 + my * .1, w / 2, h / 2, Math.min(h * .36, w * .36));
+    // brilho que dá a volta no anel, como algo em órbita
+    const head = (t * .16) % 1;
+    const beat = Math.max(0, Math.sin(t * 2.2));
+    for (const [x, y, z, u, part] of symPts) {
+      if (part === 0) {
+        const d = (u - head + 1) % 1;            // distância atrás do brilho
+        const glow = Math.exp(-d * 7);
+        plot(c, ptr, x, y, z, v, .38 + glow * .62, glow < .55);
       } else {
-        // contração subindo da ponta até a base
-        const wave = Math.exp(-(((s - (1 - (ph - .12) * 3)) / .1) ** 2));
-        k = 1 - ven * (.05 + s * .07); lift = ven * s * .05;
-        if (part === 3) { a = .8; col = 0; } else { a = .42 + wave * .5; col = wave < .45; }
+        // a bolinha respira devagar
+        const k = 1 + beat * .05;
+        plot(c, ptr, BALL[0] + (x - BALL[0]) * k, BALL[1] + (y - BALL[1]) * k, z * k, v, .7 + beat * .3, 1);
       }
-      plot(c, ptr, cx + (x - cx) * k, cy + (y - cy) * k + lift, cz + (z - cz) * k, v, a + ven * .15, col);
     }
   });
 
-  /* ---------- Formulário que abre o WhatsApp com nome, área e mensagem ---------- */
+  /* ---------- Formulário que abre o WhatsApp com nome, empresa e mensagem ---------- */
   const waForm = document.getElementById('wa-form'), waNote = document.getElementById('wa-form-note');
   waForm.addEventListener('submit', e => {
     e.preventDefault();
-    const nome = waForm.nome.value.trim(), area = waForm.area.value, msg = waForm.mensagem.value.trim();
+    const nome = waForm.nome.value.trim(), empresa = waForm.empresa.value.trim(), msg = waForm.mensagem.value.trim();
     waForm.nome.setAttribute('aria-invalid', !nome);
-    waForm.area.setAttribute('aria-invalid', !area);
-    if (!nome || !area) {
-      waNote.textContent = !nome ? 'Digite seu nome.' : 'Escolha sua área.';
-      (!nome ? waForm.nome : waForm.area).focus(); return;
-    }
-    const text = `Olá, Space! Meu nome é ${nome}.\nÁrea: ${area}` + (msg ? `\n\n${msg}` : '');
+    if (!nome) { waNote.textContent = 'Digite seu nome.'; waForm.nome.focus(); return; }
+    const text = `Olá, Space! Meu nome é ${nome}` + (empresa ? `, da ${empresa}` : '') + '.' + (msg ? `\n\n${msg}` : '');
     window.open('https://wa.me/5592994332941?text=' + encodeURIComponent(text), '_blank', 'noopener');
     waNote.textContent = 'Abrimos o WhatsApp com a sua mensagem. É só tocar em enviar.';
   });
